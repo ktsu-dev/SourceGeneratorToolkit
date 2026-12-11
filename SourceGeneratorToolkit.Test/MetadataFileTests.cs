@@ -191,6 +191,18 @@ public sealed class MetadataFileTests
 	}
 
 	[TestMethod]
+	[DataRow("""{"base":"Meter","name":"Foot","other":"SquareMeter"}""")]
+	[DataRow("""[{"name":"Meter"},{"name":"Foot","base":"SquareMeter"}]""")]
+	public void ScopedFindLocationPrefersAWholeStringOverALaterSubstring(string text)
+	{
+		MetadataFile file = Create(text);
+
+		Location location = file.FindLocation("Foot", "Meter");
+
+		Assert.AreEqual("\"Meter\"", text.Substring(location.SourceSpan.Start - 1, location.SourceSpan.Length + 2));
+	}
+
+	[TestMethod]
 	public void ScopedFindLocationPicksTheAnchorsEntryOverAnEarlierOne()
 	{
 		const string text = """
