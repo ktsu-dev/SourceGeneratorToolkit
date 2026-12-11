@@ -128,7 +128,8 @@ public sealed class MetadataFile(string fileName, string text, SourceText? sourc
 	/// entry, as in <c>{"base":"Meter","name":"Foot"}</c>. Searching only forward from the anchor
 	/// would then land in a later entry, or fall back to an earlier one. The search therefore looks
 	/// after the anchor within its enclosing object, then before it within that object, and only
-	/// then forward past the object and finally anywhere in the file.
+	/// then forward past the object and finally anywhere in the file. Whole JSON strings
+	/// are tried in all ranges before falling back to a substring in any range.
 	/// </para>
 	/// </remarks>
 	public Location FindLocation(string anchor, string needle)
@@ -144,23 +145,35 @@ public sealed class MetadataFile(string fileName, string text, SourceText? sourc
 			return FindLocation(needle);
 		}
 
-		int index = -1;
-		int length = 0;
-		if (TryGetEnclosingObject(scope, out int open, out int close))
-		{
-			index = IndexOfToken(needle, scope, close, out length);
-			if (index < 0)
-			{
-				index = IndexOfToken(needle, open, scope, out length);
-			}
-		}
-
+		bool hasObject = TryGetEnclosingObject(scope, out int open, out int close);
+		int index = FindInRanges(wholeStrings: true, out int length);
 		if (index < 0)
 		{
-			index = IndexOfToken(needle, scope, out length);
+			index = FindInRanges(wholeStrings: false, out length);
 		}
 
-		return index < 0 ? FindLocation(needle) : LocationAt(index, length);
+		return index < 0 ? Location.None : LocationAt(index, length);
+
+		int FindInRanges(bool wholeStrings, out int matchLength)
+		{
+			if (hasObject)
+			{
+				int found = IndexOfMatch(needle, scope, close, wholeStrings, out matchLength);
+				if (found >= 0)
+				{
+					return found;
+				}
+
+				found = IndexOfMatch(needle, open, scope, wholeStrings, out matchLength);
+				if (found >= 0)
+				{
+					return found;
+				}
+			}
+
+			int later = IndexOfMatch(needle, scope, Text.Length, wholeStrings, out matchLength);
+			return later >= 0 ? later : IndexOfMatch(needle, 0, Text.Length, wholeStrings, out matchLength);
+		}
 	}
 
 	/// <summary>
@@ -255,15 +268,20 @@ public sealed class MetadataFile(string fileName, string text, SourceText? sourc
 	/// only the whole string. The raw search remains the fallback so that text which is not a JSON
 	/// string on its own, such as a number or an already quoted anchor, is still found.
 	/// </remarks>
-	private int IndexOfToken(string value, int startIndex, out int length) => IndexOfToken(value, startIndex, Text.Length, out length);
+	private int IndexOfToken(string value, int startIndex, out int length)
+	{
+		int index = IndexOfMatch(value, startIndex, Text.Length, wholeStrings: true, out length);
+		return index >= 0 ? index : IndexOfMatch(value, startIndex, Text.Length, wholeStrings: false, out length);
+	}
 
 	/// <summary>
 	/// Finds <paramref name="value"/> between <paramref name="startIndex"/> and
-	/// <paramref name="endIndex"/>, preferring an occurrence that is a whole JSON string.
+	/// <paramref name="endIndex"/>, matching either whole JSON strings or raw substrings.
 	/// </summary>
 	/// <param name="value">The text to find.</param>
 	/// <param name="startIndex">Where the search starts.</param>
 	/// <param name="endIndex">Where the search ends; a match must lie wholly before it.</param>
+	/// <param name="wholeStrings">Whether to match decoded whole JSON strings instead of raw text.</param>
 	/// <param name="length">
 	/// The length of the match in the file. For a JSON string it is the length of the literal's
 	/// escaped contents, which can differ from the length of <paramref name="value"/>.
@@ -275,12 +293,19 @@ public sealed class MetadataFile(string fileName, string text, SourceText? sourc
 	/// System.Text.Json writes <c>Ω</c> as <c>"\u03A9"</c>. So each string literal is decoded and
 	/// compared with the value, rather than the value being searched for in the raw text (#68).
 	/// </remarks>
-	private int IndexOfToken(string value, int startIndex, int endIndex, out int length)
+	private int IndexOfMatch(string value, int startIndex, int endIndex, bool wholeStrings, out int length)
 	{
 		length = 0;
 		if (endIndex - startIndex <= 0)
 		{
 			return -1;
+		}
+
+		if (!wholeStrings)
+		{
+			int raw = Text.IndexOf(value, startIndex, endIndex - startIndex, StringComparison.Ordinal);
+			length = raw < 0 ? 0 : value.Length;
+			return raw;
 		}
 
 		foreach (StringLiteral literal in GetStringLiterals())
@@ -302,9 +327,7 @@ public sealed class MetadataFile(string fileName, string text, SourceText? sourc
 			}
 		}
 
-		int raw = Text.IndexOf(value, startIndex, endIndex - startIndex, StringComparison.Ordinal);
-		length = raw < 0 ? 0 : value.Length;
-		return raw;
+		return -1;
 	}
 
 	/// <summary>
