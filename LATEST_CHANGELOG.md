@@ -1,6 +1,8 @@
-## v1.4.2-pre.1 (prerelease)
+## v1.4.2 (patch)
 
 Changes since v1.4.1:
 
-- Bump Polyfill from 11.4.5 to 12.0.0 (dependabot[bot])
+- Pin System.Text.Json to 10.0.16 and enable transitive pinning (#91) (matt-edmondson)
+- Merge upstream main while preserving Roslyn 4.8 compatibility ([@Boulea7](https://github.com/Boulea7))
+- Preserve Roslyn 4.8 compatibility (boulea7)
 
