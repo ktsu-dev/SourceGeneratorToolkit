@@ -1,8 +1,6 @@
-## v1.4.2 (patch)
+## v1.4.3 (patch)
 
-Changes since v1.4.1:
+Changes since v1.4.2:
 
-- Pin System.Text.Json to 10.0.16 and enable transitive pinning (#91) (matt-edmondson)
-- Merge upstream main while preserving Roslyn 4.8 compatibility ([@Boulea7](https://github.com/Boulea7))
-- Preserve Roslyn 4.8 compatibility (boulea7)
+- ci: call the shared Update SDKs workflow instead of the inline script (#94) (matt-edmondson)
 
