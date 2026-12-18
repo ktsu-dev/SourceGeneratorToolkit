@@ -322,6 +322,24 @@ public sealed class MetadataFileTests
 	}
 
 	[TestMethod]
+	[DataRow("\r")]
+	[DataRow("\n")]
+	[DataRow("\r\n")]
+	public void FindLocationRespectsTheEndOfALineComment(string newline)
+	{
+		string text = "{" + newline + "  // previous Alpha" + newline + "  \"name\": \"Alpha\"" + newline + "}";
+		using System.Text.Json.JsonDocument parsed = System.Text.Json.JsonDocument.Parse(
+			text,
+			new System.Text.Json.JsonDocumentOptions { CommentHandling = System.Text.Json.JsonCommentHandling.Skip });
+		Assert.AreEqual("Alpha", parsed.RootElement.GetProperty("name").GetString());
+		MetadataFile file = Create(text);
+
+		Location location = file.FindLocation("Alpha");
+
+		Assert.AreEqual(text.LastIndexOf("Alpha", StringComparison.Ordinal), location.SourceSpan.Start);
+	}
+
+	[TestMethod]
 	public void ScopedFindLocationReturnsNoneForAnEmptyNeedle()
 	{
 		MetadataFile file = Create();

@@ -22,6 +22,8 @@ using Microsoft.CodeAnalysis.Text;
 /// </remarks>
 public sealed class MetadataFile(string fileName, string text, SourceText? sourceText, string path) : IEquatable<MetadataFile>
 {
+	private static readonly char[] CommentLineEndings = ['\r', '\n'];
+
 	/// <summary>
 	/// Gets the options <see cref="Deserialize{T}(SourceProductionContext, DiagnosticDescriptor)"/>
 	/// reads metadata with: property names match case-insensitively, and <c>//</c> and <c>/* */</c>
@@ -376,8 +378,8 @@ public sealed class MetadataFile(string fileName, string text, SourceText? sourc
 
 		if (Text[index + 1] == '/')
 		{
-			int lineFeed = Text.IndexOf('\n', index);
-			return lineFeed < 0 ? Text.Length : lineFeed + 1;
+			int newline = Text.IndexOfAny(CommentLineEndings, index + 2);
+			return newline < 0 ? Text.Length : newline + 1;
 		}
 
 		if (Text[index + 1] == '*')
