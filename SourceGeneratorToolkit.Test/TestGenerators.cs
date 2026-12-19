@@ -548,3 +548,19 @@ internal sealed class EnumByNameGenerator() : GeneratorBase<KindedThingsMetadata
 		context.AddSource("Kinds.g.cs", codeBlocker.ToString());
 	}
 }
+
+/// <summary>
+/// Deserializes a malformed file that has no <see cref="Microsoft.CodeAnalysis.Text.SourceText"/>, so its
+/// parse failure cannot be located and is reported at <see cref="Location.None"/>.
+/// </summary>
+internal sealed class UnlocatedParseFailureGenerator : IIncrementalGenerator
+{
+	internal const string Json = "{\n  \"things\": [ { \"name\": 5 } ]\n}";
+
+	public void Initialize(IncrementalGeneratorInitializationContext context) =>
+		context.RegisterSourceOutput(
+			context.CompilationProvider.Select((_, _) => 0),
+			(productionContext, _) =>
+				new MetadataFile("things.json", Json, sourceText: null, "/repo/things.json")
+					.Deserialize<ThingsMetadata>(productionContext, TestDiagnostics.MetadataParseFailed));
+}

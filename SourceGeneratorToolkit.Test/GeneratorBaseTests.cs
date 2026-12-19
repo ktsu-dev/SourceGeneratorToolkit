@@ -5,6 +5,7 @@ namespace ktsu.SourceGeneratorToolkit.Test;
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using Microsoft.CodeAnalysis;
@@ -245,6 +246,34 @@ public sealed class GeneratorBaseTests
 
 		Assert.AreEqual(1, result.Diagnostics.Length);
 		Assert.AreEqual(Location.None, result.Diagnostics[0].Location);
+	}
+
+	[TestMethod]
+	public void ALocatedParseFailureDoesNotRepeatTheZeroBasedPositionInItsMessage()
+	{
+		// The location is 1-based in characters, but System.Text.Json ends its message with a 0-based
+		// line and a UTF-8 byte column. Once the location is known, that suffix only contradicts it (#97).
+		Diagnostic diagnostic = ParseFailure("{\n  \"things\": [ { \"name\": 5 } ]\n}");
+
+		string message = diagnostic.GetMessage(CultureInfo.InvariantCulture);
+		Assert.AreEqual(1, diagnostic.Location.GetLineSpan().StartLinePosition.Line);
+		StringAssert.Contains(message, "$.things[0].name");
+		Assert.DoesNotContain("LineNumber", message);
+		Assert.DoesNotContain("BytePositionInLine", message);
+	}
+
+	[TestMethod]
+	public void AnUnlocatedParseFailureKeepsThePositionInItsMessage()
+	{
+		GeneratorRunResult result = Harness.Run(new UnlocatedParseFailureGenerator());
+
+		Assert.AreEqual(1, result.Diagnostics.Length);
+		Diagnostic diagnostic = result.Diagnostics[0];
+		string message = diagnostic.GetMessage(CultureInfo.InvariantCulture);
+		Assert.AreEqual(Location.None, diagnostic.Location);
+		StringAssert.Contains(message, "$.things[0].name");
+		StringAssert.Contains(message, "LineNumber: 1");
+		StringAssert.Contains(message, "BytePositionInLine:");
 	}
 
 	private static Diagnostic ParseFailure(string json)
