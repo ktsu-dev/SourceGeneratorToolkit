@@ -297,7 +297,7 @@ One metadata file a generator asked for, with the text it was found to contain.
 |------|------|-------------|
 | `FileName` | `string` | The file's name, without its directory. |
 | `Text` | `string` | The file's contents. |
-| `DefaultSerializerOptions` | `JsonSerializerOptions` | Static and read-only. Property names match case-insensitively, and `//` and `/* */` comments and trailing commas are accepted, because metadata is written by hand. Copy it with `new JsonSerializerOptions(MetadataFile.DefaultSerializerOptions)` to change it. |
+| `DefaultSerializerOptions` | `JsonSerializerOptions` | Static and read-only. Property names match case-insensitively, and `//` and `/* */` comments and trailing commas are accepted, because metadata is written by hand. A key the model doesn't bind, or a key repeated in one object, is a parse failure that names the key; `"$schema"` is accepted and ignored. A model can accept unknown keys with `[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Skip)]`. Copy it with `new JsonSerializerOptions(MetadataFile.DefaultSerializerOptions)` to change it. |
 
 #### Methods
 
