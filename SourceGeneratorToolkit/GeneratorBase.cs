@@ -304,7 +304,8 @@ public abstract class GeneratorBase : IIncrementalGenerator
 	/// <param name="languageVersion">
 	/// The consuming compilation's language version. The template's namespace is file-scoped for C# 10
 	/// and later, and a block around the file's contents before that, where a file-scoped namespace
-	/// does not compile (CS8370/CS8773).
+	/// does not compile (CS8370/CS8773). A null, empty or whitespace namespace writes no namespace
+	/// declaration at any version, as in ktsu.CodeBlocker.
 	/// </param>
 	/// <exception cref="ArgumentNullException">
 	/// <paramref name="codeBlocker"/> or <paramref name="sourceFileTemplate"/> is <see langword="null"/>.
@@ -314,7 +315,7 @@ public abstract class GeneratorBase : IIncrementalGenerator
 		Ensure.NotNull(sourceFileTemplate);
 
 		WriteFileHeader(codeBlocker, copyright, languageVersion);
-		if (string.IsNullOrEmpty(sourceFileTemplate.Namespace)
+		if (string.IsNullOrWhiteSpace(sourceFileTemplate.Namespace)
 			|| languageVersion.MapSpecifiedToEffectiveVersion() >= LanguageVersion.CSharp10)
 		{
 			codeBlocker.AddSourceFile(sourceFileTemplate);
