@@ -563,7 +563,8 @@ public sealed class MetadataFile(string fileName, string text, SourceText? sourc
 		}
 		catch (JsonException ex)
 		{
-			context.ReportAt(parseFailed, LocationOf(ex), FileName, ex.Message);
+			Location location = LocationOf(ex);
+			context.ReportAt(parseFailed, location, FileName, location == Location.None ? ex.Message : WithoutPosition(ex.Message));
 			return null;
 		}
 		catch (Exception ex) when (ex is not OperationCanceledException and not OutOfMemoryException)
@@ -579,6 +580,38 @@ public sealed class MetadataFile(string fileName, string text, SourceText? sourc
 
 		context.Report(parseFailed, FileName, "the document deserialized to null");
 		return null;
+	}
+
+	/// <summary>
+	/// Removes the position System.Text.Json appends to a <see cref="JsonException"/> message, as
+	/// <c> | LineNumber: 2 | BytePositionInLine: 14.</c> after the path or <c> LineNumber: 0 | BytePositionInLine: 2.</c>
+	/// after the reason.
+	/// </summary>
+	/// <param name="message">The exception's message.</param>
+	/// <returns>The message without the position, or unchanged when it carries none.</returns>
+	/// <remarks>
+	/// The position is zero-based and counts UTF-8 bytes, so once the diagnostic has a location,
+	/// which a reader sees one-based and in characters, the two would disagree. The path, such as
+	/// <c>Path: $.Count</c>, says which value failed and is kept.
+	/// </remarks>
+	internal static string WithoutPosition(string message)
+	{
+		const string LineMarker = "LineNumber: ";
+		const string ColumnMarker = " | BytePositionInLine: ";
+
+		int start = message.LastIndexOf(LineMarker, StringComparison.Ordinal);
+		if (start < 0 || !message.EndsWith(".", StringComparison.Ordinal) || message.IndexOf(ColumnMarker, start, StringComparison.Ordinal) < 0)
+		{
+			return message;
+		}
+
+		string head = message[..start].TrimEnd();
+		if (head.EndsWith("|", StringComparison.Ordinal))
+		{
+			head = head[..^1].TrimEnd();
+		}
+
+		return head.Length == 0 || head.EndsWith(".", StringComparison.Ordinal) ? head : head + ".";
 	}
 
 	/// <summary>
