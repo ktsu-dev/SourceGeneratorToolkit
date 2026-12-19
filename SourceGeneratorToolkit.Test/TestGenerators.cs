@@ -93,6 +93,16 @@ public sealed class ConflictingNamesMetadata
 }
 
 /// <summary>
+/// A metadata shape that opts back out of rejecting unknown keys, the way a consumer whose files
+/// carry extra keys does.
+/// </summary>
+[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Skip)]
+public sealed class LenientThingsMetadata
+{
+	public List<ThingDefinition> Things { get; set; } = [];
+}
+
+/// <summary>
 /// The diagnostics the test generators report, allocated the way a consuming repository allocates
 /// its own: one catalogue, one prefix, one category.
 /// </summary>
@@ -125,6 +135,39 @@ internal sealed class ThingsGenerator() : GeneratorBase<ThingsMetadata>("things.
 	protected override DiagnosticDescriptor MetadataParseFailed => TestDiagnostics.MetadataParseFailed;
 
 	protected override void Generate(SourceProductionContext context, ThingsMetadata metadata, CodeBlocker codeBlocker)
+	{
+		SourceFileTemplate file = new()
+		{
+			Namespace = "Generated",
+		};
+
+		foreach (ThingDefinition thing in metadata.Things)
+		{
+			file.Classes.Add(new ClassTemplate
+			{
+				Name = thing.Name,
+				Kind = ktsu.CodeBlocker.Templates.TypeKind.Class,
+				Keywords = { CSharpKeywords.Public },
+			});
+		}
+
+		WriteSourceFile(codeBlocker, file, TestDiagnostics.Copyright);
+		context.AddSource("Things.g.cs", codeBlocker.ToString());
+	}
+}
+
+/// <summary>
+/// Emits one type per entry in <c>things.json</c>, read through <see cref="LenientThingsMetadata"/>.
+/// </summary>
+internal sealed class LenientThingsGenerator() : GeneratorBase<LenientThingsMetadata>("things.json")
+{
+	protected override DiagnosticCatalog Diagnostics => TestDiagnostics.Catalog;
+
+	protected override DiagnosticDescriptor MetadataFileMissing => TestDiagnostics.MetadataFileMissing;
+
+	protected override DiagnosticDescriptor MetadataParseFailed => TestDiagnostics.MetadataParseFailed;
+
+	protected override void Generate(SourceProductionContext context, LenientThingsMetadata metadata, CodeBlocker codeBlocker)
 	{
 		SourceFileTemplate file = new()
 		{
