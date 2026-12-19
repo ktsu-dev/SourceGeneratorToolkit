@@ -116,7 +116,7 @@ internal static class TestDiagnostics
 /// <summary>
 /// Emits one type per entry in <c>things.json</c>. Exercises <see cref="GeneratorBase{T}"/>.
 /// </summary>
-internal sealed class ThingsGenerator() : GeneratorBase<ThingsMetadata>("things.json")
+internal sealed class ThingsGenerator(string @namespace = "Generated") : GeneratorBase<ThingsMetadata>("things.json")
 {
 	protected override DiagnosticCatalog Diagnostics => TestDiagnostics.Catalog;
 
@@ -128,7 +128,7 @@ internal sealed class ThingsGenerator() : GeneratorBase<ThingsMetadata>("things.
 	{
 		SourceFileTemplate file = new()
 		{
-			Namespace = "Generated",
+			Namespace = @namespace,
 		};
 
 		foreach (ThingDefinition thing in metadata.Things)
