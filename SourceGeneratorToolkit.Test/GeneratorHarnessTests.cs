@@ -50,6 +50,26 @@ public sealed class GeneratorHarnessTests
 		Assert.IsNotNull(compilation.GetTypeByMetadataName("Generated.Alpha"), text);
 	}
 
+	[TestMethod]
+	[DataRow(LanguageVersion.CSharp7_3)]
+	[DataRow(LanguageVersion.CSharp9)]
+	[DataRow(LanguageVersion.Latest)]
+	public void AWhitespaceNamespaceWritesNoNamespaceDeclarationAtAnyLanguageVersion(LanguageVersion languageVersion)
+	{
+		GeneratorHarness harness = new(MetadataDirectory) { LanguageVersion = languageVersion };
+
+		GeneratorRunResult result = harness.Run(new ThingsGenerator("   "));
+
+		SyntaxTree tree = result.GeneratedSources[0].SyntaxTree;
+		string text = tree.GetText().ToString();
+		CSharpCompilation compilation = CompileAsConsumer(tree);
+		Diagnostic[] errors = [.. compilation.GetDiagnostics().Where(diagnostic => diagnostic.Severity == DiagnosticSeverity.Error)];
+
+		Assert.AreEqual(0, errors.Length, $"{string.Join("\n", errors)}\n{text}");
+		Assert.IsFalse(text.Contains("namespace", StringComparison.Ordinal), text);
+		Assert.IsNotNull(compilation.GetTypeByMetadataName("Alpha"), text);
+	}
+
 	/// <summary>
 	/// Compiles a generated tree the way the consumer's build would, at the tree's own language version.
 	/// </summary>
