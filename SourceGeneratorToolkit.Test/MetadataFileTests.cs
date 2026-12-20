@@ -19,6 +19,21 @@ public sealed class MetadataFileTests
 		}
 		""";
 
+	[TestMethod]
+	[DataRow(
+		"The JSON value could not be converted to System.Int32. Path: $.Count | LineNumber: 2 | BytePositionInLine: 14.",
+		"The JSON value could not be converted to System.Int32. Path: $.Count.")]
+	[DataRow(
+		"'n' is an invalid start of a value. Path: $ | LineNumber: 0 | BytePositionInLine: 2.",
+		"'n' is an invalid start of a value. Path: $.")]
+	[DataRow(
+		"'n' is an invalid start of a value. LineNumber: 0 | BytePositionInLine: 2.",
+		"'n' is an invalid start of a value.")]
+	[DataRow("A message with no position.", "A message with no position.")]
+	[DataRow("Mentions LineNumber: 3 but no byte position.", "Mentions LineNumber: 3 but no byte position.")]
+	public void WithoutPositionDropsOnlySystemTextJsonsPositionSuffix(string message, string expected) =>
+		Assert.AreEqual(expected, MetadataFile.WithoutPosition(message));
+
 	private static MetadataFile Create(string text = Json, bool withSourceText = true) =>
 		new("things.json", text, withSourceText ? SourceText.From(text) : null, "/repo/Metadata/things.json");
 
