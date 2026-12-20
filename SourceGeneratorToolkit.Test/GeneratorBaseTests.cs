@@ -34,6 +34,61 @@ public sealed class GeneratorBaseTests
 	}
 
 	[TestMethod]
+	[DataRow("""{ "thigns": [ { "name": "Alpha" } ] }""", "thigns")]
+	[DataRow("""{ "things": [ { "name": "Alpha", "knid": "first" } ] }""", "knid")]
+	public void AnUnknownMetadataKeyIsReportedByName(string contents, string key)
+	{
+		// Skipped, a misspelled key leaves its property at the default, and the generator emits
+		// nothing for it without saying why.
+		GeneratorRunResult result = Harness.Run(
+			new ThingsGenerator(),
+			new Dictionary<string, string> { ["things.json"] = contents });
+
+		Assert.AreEqual(1, result.Diagnostics.Length);
+		Assert.AreEqual(TestDiagnostics.MetadataParseFailed.Id, result.Diagnostics[0].Id);
+		StringAssert.Contains(result.Diagnostics[0].GetMessage(), key);
+	}
+
+	[TestMethod]
+	[DataRow("""{ "things": [ { "name": "Alpha" } ], "things": [] }""")]
+	[DataRow("""{ "things": [ { "name": "Alpha", "name": "Beta" } ] }""")]
+	public void ADuplicatedMetadataKeyIsReported(string contents)
+	{
+		// Allowed, the last occurrence wins, so a repeated key silently replaces the first one.
+		GeneratorRunResult result = Harness.Run(
+			new ThingsGenerator(),
+			new Dictionary<string, string> { ["things.json"] = contents });
+
+		Assert.AreEqual(1, result.Diagnostics.Length);
+		Assert.AreEqual(TestDiagnostics.MetadataParseFailed.Id, result.Diagnostics[0].Id);
+	}
+
+	[TestMethod]
+	public void ASchemaKeyIsAcceptedInMetadata()
+	{
+		GeneratorRunResult result = Harness.Run(
+			new ThingsGenerator(),
+			new Dictionary<string, string>
+			{
+				["things.json"] = """{ "$schema": "./things.schema.json", "things": [ { "name": "Alpha" } ] }""",
+			});
+
+		Assert.AreEqual(0, result.Diagnostics.Length, result.Diagnostics.FirstOrDefault()?.GetMessage());
+		StringAssert.Contains(result.GeneratedSources[0].SourceText.ToString(), "class Alpha");
+	}
+
+	[TestMethod]
+	public void AModelThatSkipsUnmappedMembersStillAcceptsUnknownKeys()
+	{
+		GeneratorRunResult result = Harness.Run(
+			new LenientThingsGenerator(),
+			new Dictionary<string, string> { ["things.json"] = """{ "notes": "kept by hand", "things": [ { "name": "Alpha" } ] }""" });
+
+		Assert.AreEqual(0, result.Diagnostics.Length, result.Diagnostics.FirstOrDefault()?.GetMessage());
+		StringAssert.Contains(result.GeneratedSources[0].SourceText.ToString(), "class Alpha");
+	}
+
+	[TestMethod]
 	public void MultiFileGeneratorReceivesEveryFileItDeclared()
 	{
 		GeneratorRunResult result = Harness.Run(new PairGenerator());

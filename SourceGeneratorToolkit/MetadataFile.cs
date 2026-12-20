@@ -5,6 +5,8 @@ namespace ktsu.SourceGeneratorToolkit;
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
 
@@ -25,15 +27,26 @@ public sealed class MetadataFile(string fileName, string text, SourceText? sourc
 	/// <summary>
 	/// Gets the options <see cref="Deserialize{T}(SourceProductionContext, DiagnosticDescriptor)"/>
 	/// reads metadata with: property names match case-insensitively, and <c>//</c> and <c>/* */</c>
-	/// comments and trailing commas are accepted, because metadata files are maintained by hand.
+	/// comments and trailing commas are accepted, because metadata files are maintained by hand. A key
+	/// the model has no property for, or a key written twice in one object, fails the read, except
+	/// <c>"$schema"</c>, which every object accepts and ignores.
 	/// </summary>
 	/// <remarks>
+	/// <para>
+	/// A hand-maintained file's most likely mistake is a misspelled key. Skipped, it would leave its
+	/// property at the default and the generator would emit nothing for it, with no diagnostic; a
+	/// repeated key would silently replace the first. A model whose files carry keys it does not bind
+	/// can opt back out with <c>[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Skip)]</c>,
+	/// which takes precedence over these options.
+	/// </para>
+	/// <para>
 	/// Read-only, so it can be shared. To change it, copy it, adjust the copy, and keep that copy in a
 	/// <see langword="static"/> <see langword="readonly"/> field:
 	/// <c>new JsonSerializerOptions(MetadataFile.DefaultSerializerOptions) { Converters = { new JsonStringEnumConverter() } }</c>.
 	/// Allocated once rather than per call: constructing <see cref="JsonSerializerOptions"/> inside
 	/// the method builds a fresh serializer cache every time (CA1869), which for a generator that
 	/// re-reads its metadata on every compilation is the expensive half of the work.
+	/// </para>
 	/// </remarks>
 	public static JsonSerializerOptions DefaultSerializerOptions { get; } = CreateDefaultSerializerOptions();
 
@@ -44,9 +57,40 @@ public sealed class MetadataFile(string fileName, string text, SourceText? sourc
 			PropertyNameCaseInsensitive = true,
 			ReadCommentHandling = JsonCommentHandling.Skip,
 			AllowTrailingCommas = true,
+			UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+			AllowDuplicateProperties = false,
+			TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { IgnoreSchemaKey } },
 		};
-		options.MakeReadOnly(populateMissingResolver: true);
+		options.MakeReadOnly();
 		return options;
+	}
+
+	/// <summary>The key editors use to name a JSON file's schema.</summary>
+	private const string SchemaKey = "$schema";
+
+	/// <summary>
+	/// Gives every object contract a write-only <c>"$schema"</c> property that discards its value, so
+	/// a file that names its schema still reads under <see cref="JsonUnmappedMemberHandling.Disallow"/>.
+	/// </summary>
+	/// <param name="typeInfo">The contract being built.</param>
+	private static void IgnoreSchemaKey(JsonTypeInfo typeInfo)
+	{
+		if (typeInfo.Kind != JsonTypeInfoKind.Object)
+		{
+			return;
+		}
+
+		foreach (JsonPropertyInfo property in typeInfo.Properties)
+		{
+			if (string.Equals(property.Name, SchemaKey, StringComparison.OrdinalIgnoreCase))
+			{
+				return;
+			}
+		}
+
+		JsonPropertyInfo schema = typeInfo.CreateJsonPropertyInfo(typeof(string), SchemaKey);
+		schema.Set = static (_, _) => { };
+		typeInfo.Properties.Add(schema);
 	}
 
 	/// <summary>Gets the file's name, without its directory.</summary>
