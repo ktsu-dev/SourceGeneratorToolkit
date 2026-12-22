@@ -410,6 +410,41 @@ public sealed class MetadataFileTests
 	}
 
 	[TestMethod]
+	public void ScopedFindLocationScopesToTheEntryHoldingAnAnchorFoundOnlyInAComment()
+	{
+		const string text = """
+			{
+			 "things": [
+			  { "base": "Meter", "name": "Foot" },
+			  { "base": "Meter", /* imperial */ "name": "Yard" },
+			  { "base": "Meter", "name": "Rod" }
+			 ]
+			}
+			""";
+		MetadataFile file = new("things.json", text, SourceText.From(text), "/repo/things.json");
+
+		Location location = file.FindLocation("imperial", "Meter");
+
+		Assert.AreEqual(3, location.GetLineSpan().StartLinePosition.Line);
+	}
+
+	[TestMethod]
+	public void ScopedFindLocationSearchesForwardFromAnAnchorInACommentBeforeTheRoot()
+	{
+		const string text = """
+			// imperial units
+			{
+			 "things": [ { "name": "Meter" } ]
+			}
+			""";
+		MetadataFile file = new("things.json", text, SourceText.From(text), "/repo/things.json");
+
+		Location location = file.FindLocation("imperial", "Meter");
+
+		Assert.AreEqual(2, location.GetLineSpan().StartLinePosition.Line);
+	}
+
+	[TestMethod]
 	public void ScopedFindLocationReturnsNoneForAnEmptyNeedle()
 	{
 		MetadataFile file = Create();
