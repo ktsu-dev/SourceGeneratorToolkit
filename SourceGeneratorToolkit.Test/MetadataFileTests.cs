@@ -337,6 +337,79 @@ public sealed class MetadataFileTests
 	}
 
 	[TestMethod]
+	public void ScopedFindLocationIgnoresALoneQuoteInALineCommentBetweenEntries()
+	{
+		const string text = """
+			{
+			 "things": [
+			  { "base": "Meter", "name": "Foot" },
+			  // Yard: 3 ft, not "Rod
+			  { "base": "Meter", "name": "Yard" },
+			  { "base": "Meter", "name": "Rod" }
+			 ]
+			}
+			""";
+		MetadataFile file = new("things.json", text, SourceText.From(text), "/repo/things.json");
+
+		Location location = file.FindLocation("Yard", "Meter");
+
+		Assert.AreEqual(4, location.GetLineSpan().StartLinePosition.Line);
+	}
+
+	[TestMethod]
+	public void FindLocationSkipsANeedleQuotedInALineComment()
+	{
+		const string text = """
+			{
+			 // "Metre" is the British spelling
+			 "things": [ { "name": "Metre" } ]
+			}
+			""";
+		MetadataFile file = new("things.json", text, SourceText.From(text), "/repo/things.json");
+
+		Location location = file.FindLocation("Metre");
+
+		Assert.AreEqual(2, location.GetLineSpan().StartLinePosition.Line);
+	}
+
+	[TestMethod]
+	public void FindLocationSkipsANeedleQuotedInABlockComment()
+	{
+		const string text = """
+			{
+			 /* "Metre" is the
+			    British spelling, not "Meter */
+			 "things": [ { "name": "Metre" } ]
+			}
+			""";
+		MetadataFile file = new("things.json", text, SourceText.From(text), "/repo/things.json");
+
+		Location location = file.FindLocation("Metre");
+
+		Assert.AreEqual(3, location.GetLineSpan().StartLinePosition.Line);
+	}
+
+	[TestMethod]
+	public void ScopedFindLocationIgnoresAQuoteInABlockCommentBetweenEntries()
+	{
+		const string text = """
+			{
+			 "things": [
+			  { "base": "Meter", "name": "Foot" },
+			  /* Yard: 3 ft, not "Rod */
+			  { "base": "Meter", "name": "Yard" },
+			  { "base": "Meter", "name": "Rod" }
+			 ]
+			}
+			""";
+		MetadataFile file = new("things.json", text, SourceText.From(text), "/repo/things.json");
+
+		Location location = file.FindLocation("Yard", "Meter");
+
+		Assert.AreEqual(4, location.GetLineSpan().StartLinePosition.Line);
+	}
+
+	[TestMethod]
 	public void ScopedFindLocationReturnsNoneForAnEmptyNeedle()
 	{
 		MetadataFile file = Create();

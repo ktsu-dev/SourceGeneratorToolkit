@@ -220,6 +220,7 @@ public sealed class MetadataFile(string fileName, string text, SourceText? sourc
 	/// The file is scanned from the start rather than backwards from the index, because only a
 	/// forward scan can tell which quotes open a string: braces inside strings, and nested objects
 	/// written before the index, must not be taken for the enclosing object's braces.
+	/// <c>//</c> and <c>/* */</c> comments are skipped, since a quote or brace inside one is not JSON.
 	/// </remarks>
 	private bool TryGetEnclosingObject(int index, out int open, out int close)
 	{
@@ -259,6 +260,29 @@ public sealed class MetadataFile(string fileName, string text, SourceText? sourc
 				}
 
 				continue;
+			}
+
+			if (c == '/')
+			{
+				// A comment opens no string and holds no braces, so a quote inside one, as in
+				// `// not "Rod`, must not flip the scan into a string (#78).
+				int next = PastComment(i);
+				if (next > i + 1)
+				{
+					if (index > i && index < next)
+					{
+						if (opens.Count == 0)
+						{
+							break;
+						}
+
+						open = opens[^1];
+						depth = opens.Count;
+					}
+
+					i = next - 1;
+					continue;
+				}
 			}
 
 			if (c == '"')
