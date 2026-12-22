@@ -89,7 +89,11 @@ The solution uses:
   is deliberate; patch updates remain enabled.
 - **Microsoft.CodeAnalysis.Analyzers**, **System.Collections.Immutable** — `PrivateAssets="all"`
   in the compiler package. Build-time analyzer updates stay independent of the runtime Roslyn
-  floor; the compiler host supplies Immutable.
+  floor; the compiler host supplies Immutable, at the version its own Roslyn references. The
+  compiler package therefore compiles against **7.0.0** (`VersionOverride`), what Microsoft.CodeAnalysis
+  4.8.0 references: a newer reference fails to load in .NET 8/9 SDK and Visual Studio hosts
+  (CS8784). `CompilerHostCompatibilityTests` fails when any reference rises above the floor Roslyn's
+  own, and Dependabot ignores major/minor updates for it.
 - **Polyfill** — `PrivateAssets="all"`. Source-only; supplies `Ensure` and the range/index types on
   `netstandard2.0`.
 

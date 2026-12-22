@@ -11,6 +11,10 @@ updates:
       update-types: ["version-update:semver-major", "version-update:semver-minor"]
     - dependency-name: "Microsoft.CodeAnalysis.Common"
       update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    # The analyzer compiles against the System.Collections.Immutable its Roslyn floor references
+    # (VersionOverride in SourceGeneratorToolkit.csproj); the central pin serves the test projects.
+    - dependency-name: "System.Collections.Immutable"
+      update-types: ["version-update:semver-major", "version-update:semver-minor"]
     # SixLabors.ImageSharp 4.0 enforces a build-time license key, which breaks
     # local builds and forks that lack the SIXLABORS_LICENSE_KEY secret. Stay on
     # 3.x (the last license-key-free line); still allow 3.1.x patch/minor bumps.
