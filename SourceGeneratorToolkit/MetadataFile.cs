@@ -188,23 +188,38 @@ public sealed class MetadataFile(string fileName, string text, SourceText? sourc
 			return FindLocation(needle);
 		}
 
-		int index = -1;
-		int length = 0;
+		List<(int Start, int End)> ranges = [];
 		if (TryGetEnclosingObject(scope, out int open, out int close))
 		{
-			index = IndexOfToken(needle, scope, close, out length);
-			if (index < 0)
+			ranges.Add((scope, close));
+			ranges.Add((open, scope));
+		}
+
+		ranges.Add((scope, Text.Length));
+		ranges.Add((0, Text.Length));
+
+		// Every range is searched for a whole JSON string before any is searched for a substring, so
+		// that "Meter" inside "SquareMeter" in an earlier range never beats an exact "Meter" in a later
+		// one (#80).
+		foreach ((int start, int end) in ranges)
+		{
+			int exact = IndexOfString(needle, start, end, out int exactLength);
+			if (exact >= 0)
 			{
-				index = IndexOfToken(needle, open, scope, out length);
+				return LocationAt(exact, exactLength);
 			}
 		}
 
-		if (index < 0)
+		foreach ((int start, int end) in ranges)
 		{
-			index = IndexOfToken(needle, scope, out length);
+			int raw = IndexOfRaw(needle, start, end);
+			if (raw >= 0)
+			{
+				return LocationAt(raw, needle.Length);
+			}
 		}
 
-		return index < 0 ? FindLocation(needle) : LocationAt(index, length);
+		return Location.None;
 	}
 
 	/// <summary>
@@ -321,6 +336,28 @@ public sealed class MetadataFile(string fileName, string text, SourceText? sourc
 	/// </remarks>
 	private int IndexOfToken(string value, int startIndex, int endIndex, out int length)
 	{
+		int index = IndexOfString(value, startIndex, endIndex, out length);
+		if (index >= 0)
+		{
+			return index;
+		}
+
+		int raw = IndexOfRaw(value, startIndex, endIndex);
+		length = raw < 0 ? 0 : value.Length;
+		return raw;
+	}
+
+	/// <summary>
+	/// Finds the first JSON string literal between <paramref name="startIndex"/> and
+	/// <paramref name="endIndex"/> that decodes to exactly <paramref name="value"/>.
+	/// </summary>
+	/// <param name="value">The text to find.</param>
+	/// <param name="startIndex">Where the search starts.</param>
+	/// <param name="endIndex">Where the search ends; the literal must lie wholly before it.</param>
+	/// <param name="length">The length of the literal's escaped contents in the file.</param>
+	/// <returns>The index just inside the literal's opening quote, or -1.</returns>
+	private int IndexOfString(string value, int startIndex, int endIndex, out int length)
+	{
 		length = 0;
 		if (endIndex - startIndex <= 0)
 		{
@@ -346,10 +383,21 @@ public sealed class MetadataFile(string fileName, string text, SourceText? sourc
 			}
 		}
 
-		int raw = Text.IndexOf(value, startIndex, endIndex - startIndex, StringComparison.Ordinal);
-		length = raw < 0 ? 0 : value.Length;
-		return raw;
+		return -1;
 	}
+
+	/// <summary>
+	/// Finds <paramref name="value"/> as plain text between <paramref name="startIndex"/> and
+	/// <paramref name="endIndex"/>, wherever it occurs, including inside a longer string.
+	/// </summary>
+	/// <param name="value">The text to find.</param>
+	/// <param name="startIndex">Where the search starts.</param>
+	/// <param name="endIndex">Where the search ends; the match must lie wholly before it.</param>
+	/// <returns>The index of the match, or -1.</returns>
+	private int IndexOfRaw(string value, int startIndex, int endIndex) =>
+		endIndex - startIndex <= 0
+			? -1
+			: Text.IndexOf(value, startIndex, endIndex - startIndex, StringComparison.Ordinal);
 
 	/// <summary>
 	/// A string literal in the file: where its quotes are and what it decodes to.
