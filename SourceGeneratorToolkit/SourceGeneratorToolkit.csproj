@@ -31,8 +31,11 @@
     <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all" />
     <!-- Roslyn is built on ImmutableArray, so the analyzer host always supplies it; referenced
          explicitly because KTSU0006 does not accept a transitive type, and private for the same
-         reason Roslyn itself is. -->
-    <PackageReference Include="System.Collections.Immutable" PrivateAssets="all" />
+         reason Roslyn itself is. The host supplies it at the version its own Roslyn references,
+         so compile against what Microsoft.CodeAnalysis 4.8.0 references (7.0.0): a newer
+         reference cannot load in a .NET 8/9 SDK or Visual Studio compiler host (CS8784).
+         CompilerHostCompatibilityTests fails if this drifts above the floor. -->
+    <PackageReference Include="System.Collections.Immutable" PrivateAssets="all" VersionOverride="7.0.0" />
     <PackageReference Include="ktsu.CodeBlocker" />
     <PackageReference Include="System.Text.Json" />
     <PackageReference Include="Polyfill" PrivateAssets="all" />
