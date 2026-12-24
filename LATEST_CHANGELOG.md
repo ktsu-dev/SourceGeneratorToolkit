@@ -1,6 +1,9 @@
-## v1.5.1-pre.2 (prerelease)
+## v1.5.1 (patch)
 
-Changes since v1.5.1-pre.1:
+Changes since v1.5.0:
 
-- Bump Polyfill from 12.0.0 to 12.1.0 (dependabot[bot])
+- Prefer an exact match in any scope range over a substring in an earlier one [patch] (Claude)
+- Cover a scoped lookup whose anchor is found only inside a comment [patch] (Claude)
+- Skip comments when finding a scoped lookup's enclosing entry [patch] (Claude)
+- [patch] Compile against the System.Collections.Immutable the Roslyn floor references (Claude)
 
