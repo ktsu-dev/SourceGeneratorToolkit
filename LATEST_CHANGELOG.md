@@ -1,9 +1,7 @@
-## v1.5.1 (patch)
+## v1.5.2-pre.1 (prerelease)
 
-Changes since v1.5.0:
+Changes since v1.5.1:
 
-- Prefer an exact match in any scope range over a substring in an earlier one [patch] (Claude)
-- Cover a scoped lookup whose anchor is found only inside a comment [patch] (Claude)
-- Skip comments when finding a scoped lookup's enclosing entry [patch] (Claude)
-- [patch] Compile against the System.Collections.Immutable the Roslyn floor references (Claude)
+- Bump the ktsu group with 10 updates (dependabot[bot])
+- Bump the system group with 1 update (dependabot[bot])
 
