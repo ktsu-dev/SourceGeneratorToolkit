@@ -237,6 +237,43 @@ public sealed class MetadataFileTests
 		Assert.AreEqual(2, location.GetLineSpan().StartLinePosition.Line);
 	}
 
+	[TestMethod]
+	public void ScopedFindLocationPrefersAnExactMatchBeforeTheAnchorOverASubstringAfterIt()
+	{
+		const string text = """[{"base":"Meter","name":"Foot","alias":"SquareMeter"}]""";
+		MetadataFile file = new("units.json", text, SourceText.From(text), "/repo/units.json");
+
+		Location location = file.FindLocation("Foot", "Meter");
+
+		Assert.AreEqual(text.IndexOf("\"Meter\"", StringComparison.Ordinal) + 1, location.SourceSpan.Start);
+		Assert.AreEqual(5, location.SourceSpan.Length);
+	}
+
+	[TestMethod]
+	public void ScopedFindLocationPrefersAnExactMatchAnywhereOverASubstringInALaterEntry()
+	{
+		const string text = """[{"name":"Meter"},{"name":"Foot","base":"Yard"},{"name":"SquareMeter"}]""";
+		MetadataFile file = new("units.json", text, SourceText.From(text), "/repo/units.json");
+
+		Location location = file.FindLocation("Foot", "Meter");
+
+		Assert.AreEqual(text.IndexOf("\"Meter\"", StringComparison.Ordinal) + 1, location.SourceSpan.Start);
+		Assert.AreEqual(5, location.SourceSpan.Length);
+	}
+
+	[TestMethod]
+	public void ScopedFindLocationFallsBackToASubstringInTheAnchorsEntry()
+	{
+		const string text = """[{"name":"Inch","alias":"SquareMeter"},{"name":"Foot","alias":"SquareMeter"}]""";
+		MetadataFile file = new("units.json", text, SourceText.From(text), "/repo/units.json");
+
+		Location location = file.FindLocation("Foot", "Meter");
+
+		int expected = text.LastIndexOf("Meter", StringComparison.Ordinal);
+		Assert.AreEqual(expected, location.SourceSpan.Start);
+		Assert.AreEqual(5, location.SourceSpan.Length);
+	}
+
 	private const string EscapedValues = """
 		{
 		  "things": [
